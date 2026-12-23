@@ -5069,6 +5069,10 @@ var BOOKS=(function(){ var P=[["#0b1f3a","#0f5f6b","#ffcf5c","#1f8a9b"],["#160c3
     out.push({id:t+m.id+"x",mod:m.id,track:t,n:2,kind:"practice",code:cd,subj:nm,title:nm+": Exam Practice",sub:"Questions on every topic, with explained answers at the back",papers:"Practice book · module exam",art:ART[m.id]||"pattern",c1:c[1],c2:c[0],ac:c[2],fc:c[3],lvl:"B1/B2 license",series:A,board:t==="easa"?"EASA":"the Pakistan CAA",blurb:"Multiple-choice and short questions for each topic of "+m.name+", in the style of the module exam, with the correct answer and the reason at the back."}); }); });
   return out; })();
 var BOOKBY={}; BOOKS.forEach(function(b){ BOOKBY[b.id]=b; });
+/* every unit of the notes belongs to a book: units added later join the last textbook of their subject */
+(function bkFill(){ if(typeof SYLL==="undefined"||!SYLL.length){ setTimeout(bkFill,60); return; } var U={}; SYLL.forEach(function(x){ if(x.subj!=="full"||x.title.indexOf(" › ")<0) return; var u=x.title.replace(/^[\d.]+\s+/,"").split(" › ")[0]; if(!/^Exam (technique|guide)/.test(u)) (U[x.mod]=U[x.mod]||{})[u]=1; });
+  Object.keys(U).forEach(function(m){ var L=BOOKS.filter(function(b){ return b.mod===m&&b.kind!=="practice"; }); if(!L.length||L.some(function(b){ return b.parents==="all"; })) return; var A=L.filter(function(b){ return Array.isArray(b.parents); }); if(!A.length) return;
+    Object.keys(U[m]).forEach(function(u){ if(!A.some(function(b){ return b.parents.indexOf(u)>=0; })) A[A.length-1].parents.push(u); }); }); })();
 function bkLvl(b){ return b.lvl; }
 function bkSeries(b){ return b.series; }
 function bkCode(b){ return b.code||""; }
