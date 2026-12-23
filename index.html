@@ -4933,13 +4933,13 @@ window.__hippo={addFiles:addFiles,files:function(){ return FILES; },render:rende
 /* Typesets maths in plain text: a/b → a stacked fraction, x^2 → x², sqrt(x) → √x. Units (m/s, km/h, g/cm³), dates, URLs, code and inputs are left alone. */
 (function(){
   var UNIT=/^(?:k?m|c?m|mm|μm|nm|s|ms|h|hr|min|kg|g|mg|t|J|kJ|MJ|N|kN|mol|dm|dm³|cm³|m³|m²|cm²|s²|K|°C|°F|W|kW|V|A|Pa|kPa|Hz|rad|L|l|ml|mL|ft|kt|nm|mi|lb|in|day|yr|year|week|person|unit|item)$/;
-  var TOK="(?:\\((?:[^()]|\\([^()]*\\))+\\)|[0-9]+(?:\\.[0-9]+)?[a-zA-Zα-ωπθ]?[²³⁴ⁿ]?|[a-zA-Zα-ωπθ](?:[²³⁴ⁿ]|[₀-₉]+|[0-9])?|[a-zA-Z]{1,2}[²³]?)";
+  var TOK="(?:[0-9]*√(?:\\([^()]+\\)|[0-9a-zπ]+)|\\((?:[^()]|\\([^()]*\\))+\\)|[0-9]+(?:\\.[0-9]+)?[a-zA-Zα-ωπθ]?[²³⁴ⁿ]?|[a-zA-Zα-ωπθ](?:[²³⁴ⁿ]|[₀-₉]+|[0-9])?|[a-zA-Z]{1,2}[²³]?)";
   var RX=new RegExp("(^|[\\s(=+\\-−×≈≤≥<>:,;\\[])("+TOK+")\\/("+TOK+")(?=$|[\\s).,;:=+\\-−×≈≤≥<>!?\\]])","g");
   var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,INPUT:1,CODE:1,PRE:1,SVG:1,svg:1,KBD:1,SAMP:1,MATH:1,SELECT:1,OPTION:1,TITLE:1};
   function strip(t){ return t.replace(/^\((.*)\)$/,"$1"); }
   function unitish(t){ return UNIT.test(t.replace(/[²³]$/,"")+(/[²³]$/.test(t)?t.slice(-1):""))||UNIT.test(t); }
   function conv(s){
-    if(s.indexOf("/")<0&&s.indexOf("^")<0&&s.indexOf("sqrt(")<0) return null;
+    if(s.indexOf("/")<0&&s.indexOf("^")<0&&s.indexOf("_")<0&&s.indexOf("sqrt(")<0) return null;
     if(/https?:|www\.|\.com|\.org|\.pk/.test(s)) return null;
     var out=s, changed=false;
     out=out.replace(/\^\(([^()]{1,12})\)|\^([0-9n]{1,3}|-[0-9])/g,function(m,a,b){ var x=a||b, map={"0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹","-":"⁻","−":"⁻","n":"ⁿ","+":"⁺"}; var r=""; for(var i=0;i<x.length;i++){ if(!map[x[i]]) return m; r+=map[x[i]]; } changed=true; return r; });
@@ -4952,6 +4952,7 @@ window.__hippo={addFiles:addFiles,files:function(){ return FILES; },render:rende
         var full=off+pre.length, end=full+a.length+1+b.length, before=out.slice(0,full), after=out.slice(end);
         if(/\/\s*$/.test(before)||/^\//.test(after)) return m;              /* dates and chains like 12/05/2024 */
         if(/[0-9]\/$/.test(before)) return m;
+        if(/(?:sin|cos|tan|sec|cot|cosec|ln|log)[²³]?(?:⁻¹)?\s*$/.test(before)||/^\s+(?:sin|cos|tan|ln|log)\b/.test(after)) return m;  /* 2u sin θ/g is not sin(θ/g) */
         if(/^[0-9]{4}$/.test(a)&&/^[0-9]{1,2}$/.test(b)) return m;          /* paper codes like 8062/15 and years like 2023/24 */
         var A=strip(a), Bn=strip(b);
         if(/^[A-Za-z]{2,}$/.test(a)&&/^[A-Za-z]{2,}$/.test(b)&&!(/^d[a-zA-Z]$/.test(a)&&/^d[a-zA-Z]$/.test(b))) return m;
@@ -4961,13 +4962,15 @@ window.__hippo={addFiles:addFiles,files:function(){ return FILES; },render:rende
         parts.push(esc(out.slice(last,full))); parts.push('<span class="mfrac"><span class="mfn">'+esc(A)+'</span><span class="mfd">'+esc(Bn)+'</span></span>'); last=end; any=true; return m; });
       if(any){ parts.push(esc(out.slice(last))); html=parts.join(""); }
     }
+    var SB=/(^|[^\w.\/])(ΔH|ΔG|ΔE|ΔS|[A-Za-zλρμσφεω])_(max|min|out|in|rms|net|neut|sol|hyd|latt|cell|total|eq|obs|sp|stab|jet|kin|pot|res|gas|[A-Za-z]|[0-9])(?![\w(])/g;  /* V_out → V with a small "out" below */
+    if(SB.test(out)){ SB.lastIndex=0; html=(html!==null?html:out.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")).replace(SB,"$1$2<sub>$3</sub>"); }
     if(html!==null) return {html:html};
     return changed?{text:out}:null;
   }
   function walk(root){
     if(!root||root.nodeType!==1&&root.nodeType!==3) return; if(root.nodeType===3&&!root.parentNode) return; if(root.isConnected===false) return;
     var base=root.nodeType===3?root.parentNode:root; if(!base||base.nodeType!==1) return;
-    var tw=document.createTreeWalker(base,NodeFilter.SHOW_TEXT,{acceptNode:function(n){ for(var p=n.parentNode;p&&p!==document.body;p=p.parentNode){ if(SKIP[p.nodeName]||p.isContentEditable||(p.classList&&(p.classList.contains("mfrac")||p.classList.contains("nomath")))) return NodeFilter.FILTER_REJECT; } return /[\/^]|sqrt\(/.test(n.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP; }});
+    var tw=document.createTreeWalker(base,NodeFilter.SHOW_TEXT,{acceptNode:function(n){ for(var p=n.parentNode;p&&p!==document.body;p=p.parentNode){ if(SKIP[p.nodeName]||p.isContentEditable||(p.classList&&(p.classList.contains("mfrac")||p.classList.contains("nomath")))) return NodeFilter.FILTER_REJECT; } return /[\/^]|sqrt\(|[A-Za-zλρμσ]_[A-Za-z0-9]/.test(n.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP; }});
     var L=[],n; while((n=tw.nextNode())) L.push(n);
     L.forEach(function(t){ var r=conv(t.nodeValue); if(!r) return; if(r.text!==undefined){ t.nodeValue=r.text; return; } if(!t.parentNode) return; var sp=document.createElement("span"); sp.innerHTML=r.html; t.parentNode.replaceChild(sp,t); });
   }
